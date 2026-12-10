@@ -263,11 +263,21 @@ function R(){const c=cur(),el=$("#app");
  if(tab=="ucap"&&!(nUc(c)>0))tab="ficha";if(tab=="docs"&&!TLs(c).some(t=>t[0]=="docs"))tab="ficha";const r=calc(c),v={ficha:vFicha,aportes:vAp,haber:vHa,res:vRes,ucap:vUc,docs:vDoc}[tab];
  el.innerHTML=`${B}<button class="s" onclick="volver()">‹ Fichas</button><h1>${esc(c.nombre||"Nueva ficha")}</h1><div class="tabs t${TLs(c).length}">${TLs(c).map(t=>`<button class="${tab==t[0]?"on":""}" onclick="T('${t[0]}')">${t[1]}</button>`).join("")}</div>${v(c,r)}`}
 (function(){const d=document.createElement("div");d.id="spl";d.innerHTML='<img src="'+LOGO+'" alt="Alvarez &amp; Alvarez – Análisis Previsional">';document.body.appendChild(d);const x=()=>{d.style.opacity=0;setTimeout(()=>d.remove(),500)};d.onclick=x;setTimeout(x,1600)})();
-let lastTab=0,lastShift=false,lastKey=0;document.addEventListener("keydown",e=>{lastKey=Date.now();if(e.key=="Tab"){lastTab=Date.now();lastShift=e.shiftKey}},true);
-const FOC="input:not([type=hidden]),select,textarea,button,a[href]",R0=R;
-R=function(){const root=$("#app"),ae=document.activeElement;let idx=-1,d=0;
- if(root&&root.contains&&ae&&root.contains(ae)){if(Date.now()-lastTab<400){idx=[...root.querySelectorAll(FOC)].indexOf(ae);d=lastShift?-1:1}else if(ae.tagName=="SELECT"&&Date.now()-lastKey<400){idx=[...root.querySelectorAll(FOC)].indexOf(ae)}}
- R0();if(idx>=0)setTimeout(()=>{const t=[...$("#app").querySelectorAll(FOC)][idx+d];if(t)t.focus()},0)};
+let lastTab=0,lastShift=false,lastType=0,pendingR=false,pendT=null,ptrDown=false;
+document.addEventListener("keydown",e=>{if(e.key=="Tab"){lastTab=Date.now();lastShift=e.shiftKey}else lastType=Date.now()},true);
+document.addEventListener("pointerdown",()=>{ptrDown=true},true);document.addEventListener("pointerup",()=>{ptrDown=false},true);
+const FOC="input:not([type=hidden]),select,textarea,button,a[href]",R0=R,
+sigOf=e=>e?(e.getAttribute("onchange")||e.getAttribute("onclick")||e.id||""):"",
+foc=()=>[...$("#app").querySelectorAll(FOC)],
+restore=t=>{if(!t)return;const l=foc();let e=t.sig?l.find(x=>sigOf(x)===t.sig):null;if(!e)e=l[t.idx];if(e)e.focus()},
+isDt=e=>e&&e.matches&&e.matches("input[type=month],input[type=date],input[type=time]");
+R=function(){const root=$("#app"),ae=document.activeElement,inRoot=root&&root.contains&&ae&&root.contains(ae),now=Date.now(),tabR=lastTab>lastType&&now-lastTab<400,typing=lastType>=lastTab&&now-lastType<700;
+ if(inRoot&&isDt(ae)&&typing){pendingR=true;return}
+ let t=null;if(inRoot){const l=foc(),i=l.indexOf(ae);if(tabR){const k=i+(lastShift?-1:1);if(l[k])t={sig:sigOf(l[k]),idx:k}}else if(ae.tagName=="SELECT"&&typing)t={sig:sigOf(ae),idx:i}}
+ pendingR=false;R0();if(t)setTimeout(()=>restore(t),0)};
+document.addEventListener("focusout",e=>{if(!pendingR)return;const root=$("#app");if(!root||!root.contains||!root.contains(e.target))return;const n=e.relatedTarget;
+ pendT=n&&root.contains(n)?{sig:sigOf(n),idx:foc().indexOf(n)}:null;if(ptrDown)return;pendingR=false;const t=pendT;pendT=null;setTimeout(()=>{R0();restore(t)},0)});
+document.addEventListener("click",()=>{if(!pendingR)return;pendingR=false;const t=pendT;pendT=null;setTimeout(()=>{R0();restore(t)},0)});
 if(locked())showLk();
 R();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
